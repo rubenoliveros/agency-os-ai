@@ -1,0 +1,13 @@
+services:
+  agency-os-ai:
+    build: .
+    container_name: agency-os-ai
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: sqlite:///./agency_os.db
+      MOCK_LLM: "true"
+      LLM_PROVIDER: anthropic
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    restart: unless-stopped

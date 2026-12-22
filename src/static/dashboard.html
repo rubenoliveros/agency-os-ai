@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agency OS AI — Operational Hub</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1f2937;
+      --border: #263244;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 24px;
+    }
+    h1 { margin: 0; font-size: 1.55rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    input[type="date"], button, a.btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 8px; font-size: 0.88rem; cursor: pointer;
+      text-decoration: none; font-weight: 500;
+    }
+    button.primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+    button.primary:hover { background: #0369a1; }
+    button:hover, a.btn:hover { border-color: var(--accent); }
+    .kpis {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px; margin-bottom: 24px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+    }
+    .kpi-label { color: var(--muted); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-value { font-size: 1.75rem; font-weight: 700; margin-top: 6px; }
+    .kpi-sub { color: var(--muted); font-size: 0.82rem; margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;
+    }
+    .badge-HIGH { background: rgba(248,113,113,0.16); color: var(--red); border: 1px solid rgba(248,113,113,0.35); }
+    .badge-MEDIUM { background: rgba(251,191,36,0.16); color: var(--amber); border: 1px solid rgba(251,191,36,0.35); }
+    .badge-LOW { background: rgba(52,211,153,0.16); color: var(--green); border: 1px solid rgba(52,211,153,0.35); }
+    .bar-wrap { width: 110px; height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 18px; margin-top: 24px; }
+    pre {
+      background: #070b14; border: 1px solid var(--border); border-radius: 8px; padding: 14px;
+      overflow-x: auto; font-size: 0.82rem; white-space: pre-wrap; color: #dbeafe; margin: 10px 0 0;
+    }
+    .section-title { margin: 0 0 10px; font-size: 1.05rem; }
+    .empty { color: var(--muted); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Agency OS AI</h1>
+        <div class="subtitle">AI-Native Margin Protection &amp; Client Reporting Hub for eCommerce Agencies</div>
+      </div>
+      <div class="toolbar">
+        <label style="font-size:0.82rem;color:var(--muted);">Ref Date:</label>
+        <input id="refDate" type="date" />
+        <button class="primary" onclick="runMarginGuardian()">Run Margin Guardian Agent</button>
+        <a class="btn" href="/docs" target="_blank">Swagger API Docs ↗</a>
+      </div>
+    </header>
+
+    <section class="kpis" id="kpiCards"></section>
+
+    <section class="card">
+      <h2 class="section-title">Active Retainer Health</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Client</th>
+              <th>Retainer</th>
+              <th>Burn Rate</th>
+              <th>Margin vs Target</th>
+              <th>Utilization</th>
+              <th>Risk</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="clientRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2 class="section-title">Margin Guardian Output (Slack Alert + Scope-Reset Draft)</h2>
+        <div id="guardianOutput" class="empty">Click "Run Margin Guardian Agent" to scan active retainers.</div>
+      </div>
+      <div class="card">
+        <h2 class="section-title">Weekly Client Digest Output (Markdown / Slack)</h2>
+        <div id="digestOutput" class="empty">Click "Weekly Digest" on any client row to generate a report.</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const now = new Date();
+    const defaultRef = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-15`;
+    document.getElementById('refDate').value = defaultRef;
+
+    async function loadSummary() {
+      const ref = document.getElementById('refDate').value;
+      const res = await fetch(`/api/v1/metrics/summary?reference_date=${ref}`);
+      const data = await res.json();
+
+      document.getElementById('kpiCards').innerHTML = `
+        <div class="card">
+          <div class="kpi-label">Active Monthly Retainers</div>
+          <div class="kpi-value">$${data.total_monthly_retainer_usd.toLocaleString()}</div>
+          <div class="kpi-sub">${data.active_clients} active eCommerce clients</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Blended Agency Margin</div>
+          <div class="kpi-value">${data.blended_agency_margin_pct.toFixed(1)}%</div>
+          <div class="kpi-sub">Delivery cost: $${data.total_delivery_cost_usd.toLocaleString()}</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Team Utilization</div>
+          <div class="kpi-value">${data.agency_team_utilization_pct.toFixed(1)}%</div>
+          <div class="kpi-sub">Billable vs total logged hours</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Retainers at Risk</div>
+          <div class="kpi-value" style="color:${data.high_risk_clients > 0 ? 'var(--red)' : 'var(--green)'}">
+            ${data.high_risk_clients} High / ${data.medium_risk_clients} Med
+          </div>
+          <div class="kpi-sub">${data.low_risk_clients} healthy retainers</div>
+        </div>
+      `;
+
+      document.getElementById('clientRows').innerHTML = data.clients.map(c => {
+        const pct = Math.min(c.retainer_burn_rate_pct, 100);
+        const color = c.over_servicing_risk === 'HIGH' ? 'var(--red)' : c.over_servicing_risk === 'MEDIUM' ? 'var(--amber)' : 'var(--green)';
+        return `
+          <tr>
+            <td><strong>${c.client_name}</strong><br><span style="color:var(--muted);font-size:0.78rem;">${c.total_logged_hours}h / ${c.contracted_hours}h logged</span></td>
+            <td>$${c.monthly_retainer_usd.toLocaleString()}</td>
+            <td>
+              <div style="font-weight:600;">${c.retainer_burn_rate_pct.toFixed(1)}%</div>
+              <div class="bar-wrap"><div class="bar-fill" style="width:${pct}%;background:${color};"></div></div>
+            </td>
+            <td><strong>${c.client_margin_pct.toFixed(1)}%</strong> <span style="color:var(--muted);">(target ${c.target_margin_pct}%)</span></td>
+            <td>${c.team_utilization_pct.toFixed(1)}%</td>
+            <td><span class="badge badge-${c.over_servicing_risk}">${c.over_servicing_risk}</span></td>
+            <td><button onclick="runDigest(${c.client_id})">Weekly Digest</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function runMarginGuardian() {
+      const ref = document.getElementById('refDate').value;
+      const box = document.getElementById('guardianOutput');
+      box.innerHTML = 'Running Margin Guardian Agent...';
+      const res = await fetch(`/api/v1/agents/margin-guardian/run?reference_date=${ref}`, { method: 'POST' });
+      const data = await res.json();
+      if (!data.reports.length) {
+        box.innerHTML = '<div class="empty">All active retainers are healthy. No alerts triggered.</div>';
+        return;
+      }
+      box.innerHTML = data.reports.map(r => `
+        <div style="margin-bottom:16px;">
+          <span class="badge badge-${r.risk_level}">${r.risk_level}</span>
+          <strong>${r.client_name}</strong> — Impact: <strong>$${r.impact_dollars.toLocaleString()}</strong> (${r.impact_hours}h)
+          <pre>${r.slack_alert.headline}\n\n${r.slack_alert.summary}\n\nRecommended Actions:\n- ${r.slack_alert.recommended_actions.join('\n- ')}</pre>
+          ${r.scope_reset_email ? `<pre>Subject: ${r.scope_reset_email.subject}\n\n${r.scope_reset_email.body}</pre>` : ''}
+        </div>
+      `).join('');
+    }
+
+    async function runDigest(clientId) {
+      const box = document.getElementById('digestOutput');
+      box.innerHTML = 'Generating Weekly Client Digest...';
+      const res = await fetch(`/api/v1/agents/weekly-digest/${clientId}`, { method: 'POST' });
+      const data = await res.json();
+      box.innerHTML = `
+        <div><strong>${data.client_name}</strong> (${data.period_start} → ${data.period_end}) · Provider: <code>${data.provider}</code></div>
+        <pre>${data.markdown_report}</pre>
+      `;
+    }
+
+    document.getElementById('refDate').addEventListener('change', loadSummary);
+    loadSummary();
+  </script>
+</body>
+</html>
