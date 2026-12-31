@@ -126,3 +126,42 @@ def test_weekly_client_digest_agent_combines_tasks_and_kpis(
     runs = api_client.get("/api/v1/agents/runs").json()
     assert len(runs) == 1
     assert runs[0]["agent_name"] == "weekly_digest"
+    assert runs[0]["prompt_tokens"] > 0
+    assert runs[0]["completion_tokens"] > 0
+    assert runs[0]["status"] == "success"
+
+
+def test_agent_telemetry_handles_empty_and_computes_p95(
+    api_client: TestClient, db_session: Session
+) -> None:
+    from src.models.orm import AgentRun
+
+    empty = api_client.get("/api/v1/agents/telemetry")
+    assert empty.status_code == 200
+    assert empty.json()["total_runs"] == 0
+    assert empty.json()["p95_latency_ms"] == 0
+
+    for ms in [10, 20, 30, 40, 50, 60, 70, 80, 90, 250]:
+        db_session.add(
+            AgentRun(
+                agent_name="margin_guardian",
+                provider="mock",
+                model="mock-agency-os-v1",
+                output_json="{}",
+                status="success",
+                prompt_tokens=100,
+                completion_tokens=50,
+                estimated_cost_usd=0.001,
+                latency_ms=ms,
+            )
+        )
+    db_session.commit()
+
+    resp = api_client.get("/api/v1/agents/telemetry")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["total_runs"] == 10
+    assert body["success_rate_pct"] == 100.0
+    assert body["total_tokens"] == 1500
+    assert body["p95_latency_ms"] == 250
+    assert body["by_agent"][0]["agent_name"] == "margin_guardian"

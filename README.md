@@ -18,6 +18,8 @@ I worked in an AI-assisted software development lifecycle, or AI-SDLC: AI takes 
 
 > Showcase project: built with 100% synthetic eCommerce agency data. No client code, names or secrets.
 
+![Agency OS AI Operational Dashboard](docs/dashboard.png)
+
 ## Why
 
 eCommerce and marketing agencies lose margin silently between disconnected tools: retainers live in HubSpot, tasks and time logs live in ClickUp, and revenue results live in Shopify and Klaviyo. By the time a founder notices a client burned 90% of contracted hours by day 15, the profit for that month is already gone.
@@ -135,7 +137,8 @@ Aurora Outdoor Gear generated $148,000 in Shopify revenue across 1,120 orders (R
 * **Deterministic metrics first, LLM second**: all margin, burn rate, utilization and overage dollar math runs in pure Python inside `src/services/metrics.py` before any prompt is sent; the LLM formats and communicates verified numbers rather than doing arithmetic.
 * **Provider abstraction with `MOCK_LLM=true`**: switching between `MockLLMProvider`, `AnthropicProvider` and `OpenAIProvider` is a single environment variable change, keeping CI deterministic and letting reviewers test the whole stack without API keys.
 * **Idempotent webhooks with exponential backoff**: every HubSpot, ClickUp and Shopify/Klaviyo webhook records an `idempotency_key` in `webhook_events` so retries from n8n, Make or Zapier never double-log hours or duplicate deals.
-* **Zero-build operational UI**: a single static HTML dashboard served at `/` makes the 4-client demo and both agents immediately inspectable without adding a frontend build pipeline.
+* **Built-in LLM observability**: every agent call logs prompt tokens, completion tokens, estimated USD cost, latency and status in `agent_runs`, summarized via `GET /api/v1/agents/telemetry` with `p95` latency and per-agent breakdowns.
+* **Zero-build operational UI**: a single static HTML dashboard served at `/` makes the 4-client demo, LLM telemetry and both agents immediately inspectable without adding a frontend build pipeline.
 
 ## Non-Technical Guide
 

@@ -178,3 +178,26 @@ class WeeklyClientDigestResponse(BaseModel):
     next_week_priorities: list[str]
     markdown_report: str
     slack_summary: str
+
+
+class AgentTelemetryBreakdown(BaseModel):
+    agent_name: str
+    runs: int
+    avg_latency_ms: float
+    p95_latency_ms: int
+    total_tokens: int
+    estimated_cost_usd: float
+
+
+class AgentTelemetrySummary(BaseModel):
+    total_runs: int
+    success_runs: int
+    error_runs: int
+    success_rate_pct: float
+    total_prompt_tokens: int
+    total_completion_tokens: int
+    total_tokens: int
+    total_estimated_cost_usd: float
+    avg_latency_ms: float
+    p95_latency_ms: int
+    by_agent: list[AgentTelemetryBreakdown]

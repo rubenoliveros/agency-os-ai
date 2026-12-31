@@ -1,8 +1,36 @@
 import json
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import Any
 
 from src.core.config import Settings, get_settings
+
+# Illustrative per-1M token pricing (USD) for cost telemetry estimation
+_PRICING_PER_1M: dict[str, tuple[float, float]] = {
+    "anthropic": (3.00, 15.00),
+    "openai": (0.15, 0.60),
+    "mock": (0.0, 0.0),
+}
+
+
+@dataclass
+class TokenUsage:
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    estimated_cost_usd: float = 0.0
+
+
+def estimate_usage(provider: str, prompt_text: str, output_text: str) -> TokenUsage:
+    """Estimate token counts and USD cost when the provider does not return exact usage."""
+    prompt_tokens = max(1, len(prompt_text) // 4)
+    completion_tokens = max(1, len(output_text) // 4)
+    in_rate, out_rate = _PRICING_PER_1M.get(provider, (0.0, 0.0))
+    cost = (prompt_tokens * in_rate + completion_tokens * out_rate) / 1_000_000.0
+    return TokenUsage(
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        estimated_cost_usd=round(cost, 6),
+    )
 
 
 class LLMProvider(ABC):
@@ -10,6 +38,7 @@ class LLMProvider(ABC):
 
     provider_name: str
     model_name: str
+    last_usage: TokenUsage
 
     @abstractmethod
     def generate_json(
@@ -38,10 +67,14 @@ class MockLLMProvider(LLMProvider):
         context: dict[str, Any],
     ) -> dict[str, Any]:
         if task_name == "margin_guardian":
-            return self._mock_margin_guardian(context)
-        if task_name == "weekly_digest":
-            return self._mock_weekly_digest(context)
-        raise ValueError(f"Unsupported mock task: {task_name}")
+            result = self._mock_margin_guardian(context)
+        elif task_name == "weekly_digest":
+            result = self._mock_weekly_digest(context)
+        else:
+            raise ValueError(f"Unsupported mock task: {task_name}")
+        prompt_blob = f"{system_prompt}\n{user_prompt}\n{json.dumps(context, default=str)}"
+        self.last_usage = estimate_usage(self.provider_name, prompt_blob, json.dumps(result))
+        return result
 
     def _mock_margin_guardian(self, ctx: dict[str, Any]) -> dict[str, Any]:
         client_name = ctx["client_name"]
@@ -203,6 +236,18 @@ class AnthropicProvider(LLMProvider):
         raw_text = response.content[0].text.strip()
         if raw_text.startswith("```"):
             raw_text = raw_text.strip("`").removeprefix("json").strip()
+        usage = getattr(response, "usage", None)
+        if usage is not None:
+            in_tok = int(getattr(usage, "input_tokens", 0) or 0)
+            out_tok = int(getattr(usage, "output_tokens", 0) or 0)
+            in_rate, out_rate = _PRICING_PER_1M["anthropic"]
+            self.last_usage = TokenUsage(
+                prompt_tokens=in_tok,
+                completion_tokens=out_tok,
+                estimated_cost_usd=round((in_tok * in_rate + out_tok * out_rate) / 1_000_000.0, 6),
+            )
+        else:
+            self.last_usage = estimate_usage(self.provider_name, user_prompt, raw_text)
         return json.loads(raw_text)
 
 
@@ -237,6 +282,18 @@ class OpenAIProvider(LLMProvider):
             ],
         )
         raw_text = (response.choices[0].message.content or "{}").strip()
+        usage = getattr(response, "usage", None)
+        if usage is not None:
+            in_tok = int(getattr(usage, "prompt_tokens", 0) or 0)
+            out_tok = int(getattr(usage, "completion_tokens", 0) or 0)
+            in_rate, out_rate = _PRICING_PER_1M["openai"]
+            self.last_usage = TokenUsage(
+                prompt_tokens=in_tok,
+                completion_tokens=out_tok,
+                estimated_cost_usd=round((in_tok * in_rate + out_tok * out_rate) / 1_000_000.0, 6),
+            )
+        else:
+            self.last_usage = estimate_usage(self.provider_name, user_prompt, raw_text)
         return json.loads(raw_text)
 
 

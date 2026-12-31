@@ -108,7 +108,8 @@ def run_margin_guardian(
         )
         reports.append(report)
 
-        elapsed_ms = int((time.perf_counter() - started) * 1000)
+        elapsed_ms = max(1, int((time.perf_counter() - started) * 1000))
+        usage = getattr(llm, "last_usage", None)
         db.add(
             AgentRun(
                 agent_name="margin_guardian",
@@ -116,6 +117,10 @@ def run_margin_guardian(
                 provider=llm.provider_name,
                 model=llm.model_name,
                 output_json=json.dumps(report.model_dump(), default=str),
+                status="success",
+                prompt_tokens=usage.prompt_tokens if usage else 0,
+                completion_tokens=usage.completion_tokens if usage else 0,
+                estimated_cost_usd=usage.estimated_cost_usd if usage else 0.0,
                 latency_ms=elapsed_ms,
             )
         )

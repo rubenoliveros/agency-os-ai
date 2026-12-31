@@ -87,6 +87,7 @@
     </header>
 
     <section class="kpis" id="kpiCards"></section>
+    <section class="card" id="telemetryStrip" style="margin-bottom:24px;padding:14px 18px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;"></section>
 
     <section class="card">
       <h2 class="section-title">Active Retainer Health</h2>
@@ -124,6 +125,22 @@
     const now = new Date();
     const defaultRef = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-15`;
     document.getElementById('refDate').value = defaultRef;
+
+    async function loadTelemetry() {
+      const res = await fetch('/api/v1/agents/telemetry');
+      const t = await res.json();
+      document.getElementById('telemetryStrip').innerHTML = `
+        <div style="font-size:0.84rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;font-weight:600;">
+          LLM Telemetry
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:22px;font-size:0.88rem;">
+          <span>Runs: <strong>${t.total_runs}</strong> (${t.success_rate_pct.toFixed(0)}% ok)</span>
+          <span>p95 Latency: <strong>${t.p95_latency_ms} ms</strong></span>
+          <span>Total Tokens: <strong>${t.total_tokens.toLocaleString()}</strong></span>
+          <span>Est. Cost: <strong>$${t.total_estimated_cost_usd.toFixed(4)}</strong></span>
+        </div>
+      `;
+    }
 
     async function loadSummary() {
       const ref = document.getElementById('refDate').value;
@@ -188,11 +205,12 @@
       box.innerHTML = data.reports.map(r => `
         <div style="margin-bottom:16px;">
           <span class="badge badge-${r.risk_level}">${r.risk_level}</span>
-          <strong>${r.client_name}</strong> — Impact: <strong>$${r.impact_dollars.toLocaleString()}</strong> (${r.impact_hours}h)
+          <strong>${r.client_name}</strong> - Impact: <strong>$${r.impact_dollars.toLocaleString()}</strong> (${r.impact_hours}h)
           <pre>${r.slack_alert.headline}\n\n${r.slack_alert.summary}\n\nRecommended Actions:\n- ${r.slack_alert.recommended_actions.join('\n- ')}</pre>
           ${r.scope_reset_email ? `<pre>Subject: ${r.scope_reset_email.subject}\n\n${r.scope_reset_email.body}</pre>` : ''}
         </div>
       `).join('');
+      loadTelemetry();
     }
 
     async function runDigest(clientId) {
@@ -204,10 +222,12 @@
         <div><strong>${data.client_name}</strong> (${data.period_start} → ${data.period_end}) · Provider: <code>${data.provider}</code></div>
         <pre>${data.markdown_report}</pre>
       `;
+      loadTelemetry();
     }
 
     document.getElementById('refDate').addEventListener('change', loadSummary);
     loadSummary();
+    loadTelemetry();
   </script>
 </body>
 </html>
